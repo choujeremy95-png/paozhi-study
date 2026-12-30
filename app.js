@@ -112,7 +112,7 @@ function modeBar(){
  const controls=[false,true].map((value,n)=>btn('switchMode',icon(value?'test':'cards',19)+(value?'模擬考試':'閃卡練習'),value===exam?'active':'',n,'aria-pressed="'+(value===exam)+'"')).join('');
  const open=btn('setup',icon('sliders',18)+'出題設定','link configure');
  const phone=r.done?'':btn('sheet',icon('grid',17)+stats(r).answered+' / '+r.ids.length,'link open-sheet','','aria-label="答題進度"');
- return '<section class="session-tools"><div class="session-switch" role="group" aria-label="作答模式">'+controls+'</div><div class="mode-note">'+(exam?'可回頭修改，交卷後看解析':'點選答案，立即看解析')+'</div><div class="quick-links">'+open+phone+'</div></section>';
+ return '<section class="session-tools"><div class="session-switch" role="group" aria-label="作答模式">'+controls+'</div><div class="mode-note">'+(exam?'可回頭修改，交卷後看解析':'點選答案，立即看解析')+'</div><div class="quick-links">'+(!exam||r.done?Reader.bar():'')+open+phone+'</div></section>';
 }
 function updateAddress(){
  try{
@@ -186,7 +186,7 @@ function quiz(){
 
  let top='<div class="row qtop"><div class="flex"><strong>第 '+(p+1)+' 題</strong><div class="rule"></div>'+tag(q)+'</div>'+bookmark(id)+'</div>';
  const pic=q[9],four=pic?.style==='four',short=!!pic&&q.slice(4,8).every(t=>[...t].length<=24);
- let form='<h2 class="prompt" id="question">'+q[3]+'</h2>'+plate(id,locked,r.orders[p],true)+'<div class="choices'+(four?' choice-four':short?' choice-two':'')+'" role="group" aria-labelledby="question">'+r.orders[p].map((k,j)=>{
+ let form='<h2 class="prompt" id="question">'+q[3]+'</h2>'+(!exam?Reader.entry(id,locked,r.orders[p]):'')+plate(id,locked,r.orders[p],true)+'<div class="choices'+(four?' choice-four':short?' choice-two':'')+'" role="group" aria-labelledby="question">'+r.orders[p].map((k,j)=>{
  const state=locked?(k===0?'right':k===a?'err':''):k===selected?'selected':'';
  const sym=state==='right'?icon('good',22):state==='err'?icon('bad',22):state==='selected'?icon('radio',21):'';
  return btn('choose','<span class="alpha">'+'ABCD'[j]+'</span>'+(four?plateOption(pic,k,locked):'<span>'+q[4+k]+'</span>')+sym,'choice '+state,k,'aria-pressed="'+(k===selected)+'" '+(locked?'disabled':''))
@@ -196,7 +196,7 @@ function quiz(){
  let action=noMore?btn('finish',exam?'交卷':'查看成績','btn primary'):last&&stats(r).missing>(marked?0:1)?btn('pending','前往未答題','btn primary'):last?btn('finish',exam?'交卷':'結束練習','btn primary'):btn('next',canSkip?'稍後作答':'下一題',canSkip?'btn light':'btn primary');
  let controls='<div class="row controls">'+btn('prev','上一題','btn light','',p===0?'disabled':'')+'<div class="flex">'+(exam&&!last?btn('finish','交卷','btn text hand-in'):'')+action+'</div></div>';
  let hint='<div class="shortcuts">'+icon('key',17)+'<kbd>1–4</kbd> 選擇答案 <em></em><kbd>Enter</kbd> 下一題</div>';
- return '<div class="workspace"><div class="left"><article class="box question'+(pic?' image-question':'')+'">'+top+form+msg+controls+'</article>'+hint+'</div>'+board()+'</div>'
+ return '<div class="workspace"><div class="left"><article class="box question'+(pic?' image-question':'')+'">'+top+form+msg+(locked?Reader.pathway(id):'')+controls+'</article>'+hint+'</div>'+board()+'</div>'
 }
 function mark(id,val){
  db.wrong=db.wrong.filter(i=>i!==id);if(val!==0)db.wrong.unshift(id);
@@ -285,7 +285,7 @@ function repeat(ids,name,exam=false){
 function reviewItem(id,s=null,j=0){
  let q=bank[id],a=s?s.answers[j]:null,order=s?s.orders[j]:[0,1,2,3];
  let state=s?(a===null?'未作答':a===0?'答對':'答錯'):'';
- return '<details class="box entry"><summary><div><div class="flex">'+(s?'<span class="outcome '+(a===null?'idle':a===0?'right':'err')+'">'+(j+1)+'. '+state+'</span>':'')+tag(q)+(q[9]?'<span class="tag figtag">'+icon('structures',15)+'看圖</span>':'')+'</div><h3>'+q[3]+'</h3></div>'+icon('down')+'</summary><div class="solution">'+plate(id,true,order)+(s?order.map((k,b)=>'<div class="line '+(k===0?'right':k===a?'err':'')+'"><b>'+'ABCD'[b]+'</b><span>'+q[4+k]+'</span>'+(k===a?'<small>你的答案</small>':'')+(k===0?icon('good',17):k===a?icon('bad',17):'')+'</div>').join(''):'<strong>正解　'+q[4]+'</strong>')+'<p>'+q[8]+'</p><div class="row"><small>'+q[0]+' · '+q[1]+'</small><div class="flex">'+(tab==='wrong'?btn('remove','移出錯題本','link',id):'')+bookmark(id)+'</div></div></div></details>'
+ return '<details class="box entry"><summary><div><div class="flex">'+(s?'<span class="outcome '+(a===null?'idle':a===0?'right':'err')+'">'+(j+1)+'. '+state+'</span>':'')+tag(q)+(q[9]?'<span class="tag figtag">'+icon('structures',15)+'看圖</span>':'')+'</div><h3>'+q[3]+'</h3></div>'+icon('down')+'</summary><div class="solution">'+plate(id,true,order)+(s?order.map((k,b)=>'<div class="line '+(k===0?'right':k===a?'err':'')+'"><b>'+'ABCD'[b]+'</b><span>'+q[4+k]+'</span>'+(k===a?'<small>你的答案</small>':'')+(k===0?icon('good',17):k===a?icon('bad',17):'')+'</div>').join(''):'<strong>正解　'+q[4]+'</strong>')+'<p>'+q[8]+'</p>'+Reader.review(id,order)+'<div class="row"><small>'+q[0]+' · '+q[1]+'</small><div class="flex">'+(tab==='wrong'?btn('remove','移出錯題本','link',id):'')+bookmark(id)+'</div></div></div></details>'
 }
 function result(s,past){
  let {n,good,wrong,missing,pct}=stats(s),redo=s.ids.filter((id,j)=>s.answers[j]!==0);
@@ -364,6 +364,7 @@ document.addEventListener('click',e=>{
  }
 });
 document.addEventListener('keydown',e=>{
+ if(Reader.isOpen())return;
  if(popup.open&&popup.classList.contains('viewer')&&['+','=','-','0'].includes(e.key)&&!e.ctrlKey&&!e.metaKey){
   e.preventDefault();setPlateZoom(e.key==='0'?0:e.key==='-'?-1:1);return
  }
@@ -380,3 +381,4 @@ document.addEventListener('keydown',e=>{
 initViewer();
 window.addEventListener('hashchange',()=>changeTab(findDeck()));
 render();
+Reader.init();

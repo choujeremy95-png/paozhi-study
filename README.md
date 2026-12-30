@@ -4,6 +4,18 @@
 
 共 48 味藥材、308 題，包含 250 題一般選擇題及 58 題結構與圖表題。題目依課堂資料編寫，供複習使用，不作為用藥或自行炮製的依據。
 
+## 第一次學結構式
+
+- [從第 1 課開始](https://choujeremy95-png.github.io/paozhi-study/?deck=structures&mode=flash&learn=basics)　16 課從骨架式、辨認糖環開始，每課有示意圖、小練習和題庫實例。
+- [看圖認成分](https://choujeremy95-png.github.io/paozhi-study/?deck=structures&mode=flash&learn=names)　由題圖拆成 99 張辨認卡。可以先看名稱與線索，再遮住重認。混合練習會先出尚未認對的卡。
+- [續斷示範](https://choujeremy95-png.github.io/paozhi-study/?deck=structures&mode=flash&learn=130)　先點出甲圖的 –COOCH₃，再比較乙圖同一位置和兩張圖右下方的 Glc。遇到不熟的符號，可直接點開說明。
+- [藥材圖鑑](https://choujeremy95-png.github.io/paozhi-study/?deck=structures&mode=flash&learn=atlas)　依藥材、成分或反應搜尋 58 題圖解。其中 34 題可直接在圖上找位置。
+- [符號速查](https://choujeremy95-png.github.io/paozhi-study/?deck=structures&mode=flash&learn=terms)　可查 44 個符號與名詞，輸入 COOCH3 也能找到 –COOCH₃。
+
+在閃卡練習點「帶我看圖」可逐步比對原圖。「一般題庫」另有 95 題提供提示，其中 35 題在答後列出步驟或對照圖。入門課、認圖卡和圖鑑試答不計入題庫成績，不會變動原題選項與錯題本。模擬考交卷前不顯示導讀。
+
+教學圖只強調該課要辨認的位置，部分式子以 R 代替其餘骨架。名詞參考 IUPAC 的 [Gold Book](https://goldbook.iupac.org/) 與 [Principles of Chemical Nomenclature](https://iupac.org/wp-content/uploads/2021/12/Principles_Leigh2011-compressed.pdf)。
+
 ## 選擇練習範圍
 
 | 範圍 | 一般題 | 看圖題 |
@@ -16,7 +28,7 @@
 - **模擬考試**　不限時，交卷前可修改選項，交卷後顯示成績及逐題解析。
 - **出題設定**　可依炮製法、藥材、考點及題數調整練習範圍。
 
-收藏、錯題和作答進度保存在目前瀏覽器的 `localStorage`。換裝置、瀏覽器或網址來源後，進度不會自動同步。
+收藏、錯題和作答進度保存在目前瀏覽器的 `localStorage`。入門課、小練習和認圖卡的答對紀錄另存於 `paozhi.reader.v1`。換裝置、瀏覽器或網址來源後，進度不會自動同步。
 
 ## 執行方式
 

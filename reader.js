@@ -47,9 +47,9 @@ const Reader=(()=>{
   }
   v=page;paint()
  }
- function begin(page,quiz=false){
+ function begin(page,quiz=false,opener=document.activeElement){
   if(box.open)return;
-  trail=[];v=null;fromQuiz=quiz;watchFocus=document.activeElement;
+  trail=[];v=null;fromQuiz=quiz;watchFocus=opener;
   passed=new Set([...passed,...readProgress()]);go(page,false)
  }
  function back(){
@@ -61,7 +61,7 @@ const Reader=(()=>{
   begin(course(key))
  }
  function finishButton(){
-  return soft('close',fromQuiz?'回原題':'回題庫')
+  return soft('close',watchFocus?.dataset.state==='marker'?'回指標成分':fromQuiz?'回原題':'回題庫')
  }
  function header(){
   const active=v.type==='terms'?'terms':['guide','trial','names'].includes(v.type)?'atlas':v.type==='atlas'?'atlas':'lesson';
@@ -319,7 +319,7 @@ const Reader=(()=>{
    body+=challenge()+figurePanel(s,solved)+knowledge(item.terms)+relatedLesson(item.lesson)
   }
   const prev=s?soft('step','上一步',s-1):trail.length?soft('back','返回上一頁'):finishButton();
-  const next=s<2?big('step',labels[s+1]+chevron(),s+1):v.live?big('close','回原題作答'):solved?big('close','回到題目'):related?big('back','回到觀念'):big('trial','試做原題');
+  const next=s<2?big('step',labels[s+1]+chevron(),s+1):v.live?big('close','回原題作答'):solved?big('close',watchFocus?.dataset.state==='marker'?'回指標成分':'回到題目'):related?big('back','回到觀念'):big('trial','試做原題');
   return [body,prev+next]
  }
  function trial(){
@@ -405,8 +405,8 @@ const Reader=(()=>{
   if(act==='home')return startLesson();
   if(act==='connect'){
    const solved=b.dataset.state!=='live',order=b.dataset.seq.split('').map(Number);
-   const state=guides[id]?guidePage(id,{order,step:solved?1:0,solved,live:!solved}):{type:'general',id,solved};
-   return begin(state,true)
+   const state=guides[id]?guidePage(id,{order,step:solved&&b.dataset.state!=='marker'?1:0,solved,live:!solved}):{type:'general',id,solved};
+   return begin(state,true,b)
   }
   if(!isOpen())return;
   switch(act){

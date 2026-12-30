@@ -4,6 +4,14 @@
 
 共 48 味藥材、308 題，包含 250 題一般選擇題及 58 題結構與圖表題。題目依課堂資料編寫，供複習使用，不作為用藥或自行炮製的依據。
 
+## [各藥材指標成分](https://choujeremy95-png.github.io/paozhi-study/#markers)
+
+依 8 種炮製法整理 48 味藥材。可搜尋中文、英文、別名、數值與化學式，例如 [阿魏酸](https://choujeremy95-png.github.io/paozhi-study/#markers?q=Ferulic%20acid) 或 [碳酸鈣](https://choujeremy95-png.github.io/paozhi-study/#markers?q=CaCO3)。開啟「遮住答案」後逐張回想，隨時可以揭曉。閃卡作答後和交卷後的解析也能連到對應的藥材。
+
+講義勾選或指定的成分、手寫標示、主要成分與品質檢查各有標籤。沒有個別定量標準時，保留課堂重點，另列可查證的參考資料。請依題幹區分講義的標示與[《臺灣中藥典》第四版](https://dep.mohw.gov.tw/DOCMAP/fp-759-63293-108.html)的數值，並留意[部分品項修正公告](https://dep.mohw.gov.tw/DOCMAP/cp-759-83251-108.html)。礦物等補充資料各自標明來源。含量範圍、成分增減幅度與檢驗限度不能互換。
+
+速查和遮答不寫入作答紀錄。當前搜尋與炮製法保留在網址片段，分享連結即可開啟相同篩選。
+
 ## 第一次學結構式
 
 - [從第 1 課開始](https://choujeremy95-png.github.io/paozhi-study/?deck=structures&mode=flash&learn=basics)　16 課從骨架式、辨認糖環開始，每課有示意圖、小練習和題庫實例。

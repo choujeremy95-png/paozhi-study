@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s);
 const drawings={
+ markers:'<path d="M9 3h6M10 3v6l-6 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V3M7 14h10"/><path d="M10 17h.1m3.9 1h.1"/>',
  practice:'<path d="M12 6C9 4 6 4 2 5v14q5-2 10 0 5-2 10 0V5q-5-2-10 1v13"/>',
  wrong:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 17h16M9 7l6 6m0-6-6 6"/>',
  star:'<path d="M6 21V5q0-2 2-2h8q2 0 2 2v16l-6-4.3Z"/>',
@@ -29,12 +30,12 @@ Object.assign(drawings,plateSymbols,{
  cards:'<rect x="6" y="6" width="15" height="15" rx="3"/><path d="M3 16V5q0-2 2-2h11M10 13l2.5 2.5 4.5-5"/>',
  test:'<path d="M11 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-6M8 13 18 3l3 3-10 10-4 1Z M16 5l3 3"/>'
 });
-const tabs={practice:'一般題庫',structures:'結構看圖',wrong:'錯題本',star:'我的收藏',log:'練習紀錄'};
+const tabs={practice:'一般題庫',structures:'結構看圖',markers:'指標成分',wrong:'錯題本',star:'我的收藏',log:'練習紀錄'};
 const practiceTab=t=>t==='practice'||t==='structures';
 const findDeck=()=>location.hash==='#structures'||new URLSearchParams(location.search).get('deck')==='structures'?'structures':'practice';
 const deckFor=s=>s.ids.every(isPlate)?'structures':'practice';
 const key='paozhi.study.v1',main=$('#main'),popup=$('#popup');
-let db={star:[],wrong:[],history:[],dark:false,seen:[],round:null,structureRound:null},tab=findDeck(),listing='全部',review=null,conf={},retry=null,timer,canSave=true,activeDeck=tab;
+let db={star:[],wrong:[],history:[],dark:false,seen:[],round:null,structureRound:null},tab=Markers.isRoute()?'markers':findDeck(),listing='全部',review=null,conf={},retry=null,timer,canSave=true,activeDeck=findDeck();
 try{Object.assign(db,JSON.parse(localStorage.getItem(key)||'{}'))}catch{canSave=false}
 // Upgrade a previous mock in place, without treating it as a flashcard session.
 if(db.round?.conf.exam&&!db.examRound){db.examRound=db.round;db.round=null;db.inExam=true}
@@ -126,8 +127,13 @@ function updateAddress(){
   if(u.href!==location.href)history.replaceState(null,'',u.href)
  }catch{}
 }
+// A lookup opened from a solution can return to the same review and scroll position.
+let lookupOrigin=null;
 function changeTab(t){
- if(practiceTab(t)){r=switchDeck(t);updateAddress()}
+ if(t!=='markers') lookupOrigin=null;
+ if(t==='markers') Markers.write();
+ else if(practiceTab(t)){r=switchDeck(t);updateAddress()}
+ else if(Markers.isRoute()) updateAddress();
  tab=t;review=null;listing='全部';render();window.scrollTo(0,0)
 }
 function start(next){
@@ -163,7 +169,7 @@ function nav(){
 function render(){
  theme();nav();
  main.classList.toggle('is-set',tab==='structures');
- main.innerHTML=review?result(review,true):practiceTab(tab)?scopeStrip()+modeBar()+(r.done?result(r):quiz()):tab==='log'?historyView():library();
+ main.innerHTML=tab==='markers'?Markers.view(!!lookupOrigin):review?result(review,true):practiceTab(tab)?scopeStrip()+modeBar()+(r.done?result(r):quiz()):tab==='log'?historyView():library();
  $('#foot').innerHTML=canSave?'<span>作答紀錄保存在這個瀏覽器</span>':'<span>瀏覽器未開放儲存，關閉後紀錄將消失。</span>';
  const current=$('.numbers .here');
  if(current)current.parentElement.scrollTop=Math.max(0,current.offsetTop-103);
@@ -191,7 +197,7 @@ function quiz(){
  const sym=state==='right'?icon('good',22):state==='err'?icon('bad',22):state==='selected'?icon('radio',21):'';
  return btn('choose','<span class="alpha">'+'ABCD'[j]+'</span>'+(four?plateOption(pic,k,locked):'<span>'+q[4+k]+'</span>')+sym,'choice '+state,k,'aria-pressed="'+(k===selected)+'" '+(locked?'disabled':''))
  }).join('')+'</div>';
- let msg=locked?'<div class="feedback '+(a===0?'hit':'miss')+'" role="status"><strong>'+icon(a===0?'good':'bad',19)+(a===0?'答對了':'正確答案是 '+'ABCD'[r.orders[p].indexOf(0)])+'<span>'+q[0]+' · '+q[1]+'</span></strong>'+q[8]+'</div>':'';
+ let msg=locked?'<div class="feedback '+(a===0?'hit':'miss')+'" role="status"><strong>'+icon(a===0?'good':'bad',19)+(a===0?'答對了':'正確答案是 '+'ABCD'[r.orders[p].indexOf(0)])+'<span>'+q[0]+' · '+q[1]+'</span></strong>'+q[8]+Markers.answerLink(q[1])+'</div>':'';
  const noMore=last&&complete,canSkip=!locked&&!exam;
  let action=noMore?btn('finish',exam?'交卷':'查看成績','btn primary'):last&&stats(r).missing>(marked?0:1)?btn('pending','前往未答題','btn primary'):last?btn('finish',exam?'交卷':'結束練習','btn primary'):btn('next',canSkip?'稍後作答':'下一題',canSkip?'btn light':'btn primary');
  let controls='<div class="row controls">'+btn('prev','上一題','btn light','',p===0?'disabled':'')+'<div class="flex">'+(exam&&!last?btn('finish','交卷','btn text hand-in'):'')+action+'</div></div>';
@@ -285,7 +291,7 @@ function repeat(ids,name,exam=false){
 function reviewItem(id,s=null,j=0){
  let q=bank[id],a=s?s.answers[j]:null,order=s?s.orders[j]:[0,1,2,3];
  let state=s?(a===null?'未作答':a===0?'答對':'答錯'):'';
- return '<details class="box entry"><summary><div><div class="flex">'+(s?'<span class="outcome '+(a===null?'idle':a===0?'right':'err')+'">'+(j+1)+'. '+state+'</span>':'')+tag(q)+(q[9]?'<span class="tag figtag">'+icon('structures',15)+'看圖</span>':'')+'</div><h3>'+q[3]+'</h3></div>'+icon('down')+'</summary><div class="solution">'+plate(id,true,order)+(s?order.map((k,b)=>'<div class="line '+(k===0?'right':k===a?'err':'')+'"><b>'+'ABCD'[b]+'</b><span>'+q[4+k]+'</span>'+(k===a?'<small>你的答案</small>':'')+(k===0?icon('good',17):k===a?icon('bad',17):'')+'</div>').join(''):'<strong>正解　'+q[4]+'</strong>')+'<p>'+q[8]+'</p>'+Reader.review(id,order)+'<div class="row"><small>'+q[0]+' · '+q[1]+'</small><div class="flex">'+(tab==='wrong'?btn('remove','移出錯題本','link',id):'')+bookmark(id)+'</div></div></div></details>'
+ return '<details class="box entry"><summary><div><div class="flex">'+(s?'<span class="outcome '+(a===null?'idle':a===0?'right':'err')+'">'+(j+1)+'. '+state+'</span>':'')+tag(q)+(q[9]?'<span class="tag figtag">'+icon('structures',15)+'看圖</span>':'')+'</div><h3>'+q[3]+'</h3></div>'+icon('down')+'</summary><div class="solution">'+plate(id,true,order)+(s?order.map((k,b)=>'<div class="line '+(k===0?'right':k===a?'err':'')+'"><b>'+'ABCD'[b]+'</b><span>'+q[4+k]+'</span>'+(k===a?'<small>你的答案</small>':'')+(k===0?icon('good',17):k===a?icon('bad',17):'')+'</div>').join(''):'<strong>正解　'+q[4]+'</strong>')+'<p>'+q[8]+'</p>'+Markers.answerLink(q[1])+Reader.review(id,order)+'<div class="row"><small>'+q[0]+' · '+q[1]+'</small><div class="flex">'+(tab==='wrong'?btn('remove','移出錯題本','link',id):'')+bookmark(id)+'</div></div></div></details>'
 }
 function result(s,past){
  let {n,good,wrong,missing,pct}=stats(s),redo=s.ids.filter((id,j)=>s.answers[j]!==0);
@@ -319,6 +325,13 @@ function toggleList(k,id){let a=db[k],has=a.includes(id);if(has)db[k]=a.filter(i
 document.addEventListener('change',ev=>{const name=ev.target.dataset.name;if(!name)return;conf[name]=ev.target.value;if(name==='method')conf.herb='全部';setup()});
 popup.addEventListener('click',e=>{if(e.target===popup&&e.clientX!==0){let b=popup.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)popup.close()}});
 document.addEventListener('click',e=>{
+ const link=e.target.closest('.mk-answer');
+ if(link && !e.defaultPrevented && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey){
+  lookupOrigin={href:location.href,tab,review,listing,y:window.scrollY,
+    index:[...main.querySelectorAll('.mk-answer')].indexOf(link),
+    open:[...main.querySelectorAll('.entry')].map(e=>e.open)};
+  return
+ }
  const b=e.target.closest('[data-do]');if(!b||b.disabled)return;
  let {do:act,id}=b.dataset,idx=Number(id),s=review||r;
  if(act==='viewPlate'){plateZoom(b);return}
@@ -326,6 +339,7 @@ document.addEventListener('click',e=>{
  if(act==='annotate'){toggleDiagram(b);return}
  if(popup.open&&!['mode','size'].includes(act))popup.close();
  switch(act){
+ case 'lookupBack':if(lookupOrigin)history.back();break;
  case 'tab':changeTab(id);break;
  case 'unit':useUnit(id);break;
  case 'theme':db.dark=!db.dark;theme();save();break;
@@ -379,6 +393,16 @@ document.addEventListener('keydown',e=>{
  }
 });
 initViewer();
-window.addEventListener('hashchange',()=>changeTab(findDeck()));
+window.addEventListener('hashchange',()=>{
+ if(Markers.isRoute()){Markers.read();changeTab('markers');return}
+ const origin=lookupOrigin;
+ if(origin && origin.href===location.href){
+  lookupOrigin=null;tab=origin.tab;review=origin.review;listing=origin.listing;
+  render();
+  main.querySelectorAll('.entry').forEach((e,i)=>{e.open=!!origin.open[i]});
+  main.querySelectorAll('.mk-answer')[origin.index]?.focus({preventScroll:true});
+  window.scrollTo(0,origin.y);
+ }else changeTab(findDeck())
+});
 render();
 Reader.init();

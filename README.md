@@ -2,7 +2,27 @@
 
 [開啟本草習題室](https://choujeremy95-png.github.io/paozhi-study/)
 
-共 48 味藥材、308 題，包含 250 題一般選擇題及 58 題結構與圖表題。題目依課堂資料編寫，供複習使用，不作為用藥或自行炮製的依據。
+全站 48 味藥材，共 548 題。期末刷題 240 題，另有原本的 250 題一般選擇題和 58 題結構與圖表題。內容供課程複習，不作為用藥或自行炮製的依據。
+
+## [期末刷題](https://choujeremy95-png.github.io/paozhi-study/?deck=final)
+
+每味藥材各有五題，每個方向各 48 題。選「五項混合」平均練習，或直接選擇以下一個方向。
+
+| 出題方向 | 練習重點 |
+| --- | --- |
+| [炮製方法的注意事項與細節](https://choujeremy95-png.github.io/paozhi-study/?deck=final&focus=detail&mode=flash) | 判斷處理順序、火候、輔料、切製規格與終點 |
+| [炮製方法的目的](https://choujeremy95-png.github.io/paozhi-study/?deck=final&focus=purpose&mode=flash) | 從傳統功效和加工目的反推製法 |
+| [指標成分辨認與記憶](https://choujeremy95-png.github.io/paozhi-study/?deck=final&focus=marker&mode=flash) | 辨認中英文名稱、百分比與限量的適用對象 |
+| [炮製前後的差異](https://choujeremy95-png.github.io/paozhi-study/?deck=final&focus=compare&mode=flash) | 比較生品及各製品的外觀、性味、作用與測定值 |
+| [化學成分與結構變化](https://choujeremy95-png.github.io/paozhi-study/?deck=final&focus=structure&mode=flash) | 看結構、取代基、反應式，區分化學變化與物理分離 |
+
+- [閃卡練習](https://choujeremy95-png.github.io/paozhi-study/?deck=final&mode=flash)預設每回 20 題，選完立即看答案和解析。58 道附圖題都可放大看圖或展開提示，其中 48 道屬於結構變化。
+- [模擬考試](https://choujeremy95-png.github.io/paozhi-study/?deck=final&mode=exam)五項混合預設每回 50 題，每項 10 題。不限時，交卷後再看答案、各考點成績和解析。
+- 可用「出題設定」篩選炮製法、藥材、考點及題數。下一回優先出尚未作答的題目。各方向的閃卡和考試分開保存，可依成績重練各項錯題與未答題。
+
+本區依課堂內容重新編題，部分題目沿用結構看圖區的圖版。若講義只列含量、溶出率或物理分離，題目會區分觀察結果與反應假設。指標成分優先採講義標示，另用藥典者明列於題幹，詳見各藥材的資料對照。
+
+延伸查核可參考[天麻蒸製與苷類變化研究](https://pmc.ncbi.nlm.nih.gov/articles/PMC10054799/)、[烏頭類藥材的炮製與安全提醒](https://cm.cmpr.gov.hk/html/b5/useful_information/public_health/publication/Interesting_Chinese_Herbs_2.html)及[雄黃的受熱風險](https://scjgj.beijing.gov.cn/zwxx/scjgdt/202606/t20260619_4707826.html)。
 
 ## [各藥材指標成分](https://choujeremy95-png.github.io/paozhi-study/#markers)
 

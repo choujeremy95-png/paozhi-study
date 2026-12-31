@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s);
 const drawings={
+ final:'<path d="M9 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 13 2.5 2.5L16 10"/>',
  markers:'<path d="M9 3h6M10 3v6l-6 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V3M7 14h10"/><path d="M10 17h.1m3.9 1h.1"/>',
  practice:'<path d="M12 6C9 4 6 4 2 5v14q5-2 10 0 5-2 10 0V5q-5-2-10 1v13"/>',
  wrong:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 17h16M9 7l6 6m0-6-6 6"/>',
@@ -30,10 +31,15 @@ Object.assign(drawings,plateSymbols,{
  cards:'<rect x="6" y="6" width="15" height="15" rx="3"/><path d="M3 16V5q0-2 2-2h11M10 13l2.5 2.5 4.5-5"/>',
  test:'<path d="M11 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-6M8 13 18 3l3 3-10 10-4 1Z M16 5l3 3"/>'
 });
-const tabs={practice:'一般題庫',structures:'結構看圖',markers:'指標成分',wrong:'錯題本',star:'我的收藏',log:'練習紀錄'};
-const practiceTab=t=>t==='practice'||t==='structures';
-const findDeck=()=>location.hash==='#structures'||new URLSearchParams(location.search).get('deck')==='structures'?'structures':'practice';
-const deckFor=s=>s.ids.every(isPlate)?'structures':'practice';
+const tabs={final:'期末刷題',practice:'一般題庫',structures:'結構看圖',markers:'指標成分',wrong:'錯題本',star:'我的收藏',log:'練習紀錄'};
+const practiceTab=t=>t==='practice'||t==='structures'||t==='final';
+const findDeck=()=>{
+ const p=new URLSearchParams(location.search).get('deck');
+ if(location.hash==='#final'||(!location.hash.startsWith('#structures')&&p==='final'))return 'final';
+ return location.hash==='#structures'||p==='structures'?'structures':'practice';
+};
+const sessionKey=(t,exam,u,focus)=>t==='final'?Finals.key(exam,focus):slot(t,exam,u);
+const deckFor=s=>s.ids.every(Finals.has)?'final':s.ids.some(Finals.has)?'practice':s.ids.every(isPlate)?'structures':'practice';
 const key='paozhi.study.v1',main=$('#main'),popup=$('#popup');
 let db={star:[],wrong:[],history:[],dark:false,seen:[],round:null,structureRound:null},tab=Markers.isRoute()?'markers':findDeck(),listing='全部',review=null,conf={},retry=null,timer,canSave=true,activeDeck=findDeck();
 try{Object.assign(db,JSON.parse(localStorage.getItem(key)||'{}'))}catch{canSave=false}
@@ -49,7 +55,7 @@ window.addEventListener('storage',event=>{
  let other;
  try{other=JSON.parse(event.newValue)}catch{return}
  if(!other||!Array.isArray(other.history))return;
- const mode=!!r.conf.exam,field=slot(activeDeck,mode);
+ const mode=!!r.conf.exam,field=sessionKey(activeDeck,mode);
  if(other.round?.conf?.exam&&!other.examRound){other.examRound=other.round;other.round=null}
  const changed=!!other[field]&&JSON.stringify(r)!==JSON.stringify(other[field]);
  const redraw=changed||!practiceTab(tab)||db.dark!==other.dark||
@@ -88,7 +94,11 @@ function newRound(ids,c={},label=''){
 // Old sessions retain their IDs, options and place. New scopes have their own slots.
 function switchDeck(t,exam=!!db.inExam){
  activeDeck=t;db.inExam=exam;
- const field=slot(t,exam);
+ const field=sessionKey(t,exam);
+ if(t==='final'&&!db[field]){
+  const c=Finals.defaultsFor(exam);
+  db[field]=newRound(Finals.draw(Finals.pool(),c.n),c);
+ }
  if(!db[field]){
   const isChem=t==='structures',pool=unitPool(t),old=db[slot(t,!exam)];
   const standard=activeUnit==='all'||activeUnit==='base';
@@ -119,11 +129,13 @@ function updateAddress(){
  try{
   const u=new URL(location.href);
   u.hash='';
-  if(activeUnit==='all')u.searchParams.delete('unit');else u.searchParams.set('unit',activeUnit);
+  if(activeUnit==='all'||activeDeck==='final')u.searchParams.delete('unit');else u.searchParams.set('unit',activeUnit);
   if(db.inExam)u.searchParams.set('mode','exam');
   else if(u.searchParams.has('mode'))u.searchParams.set('mode','flash');
-  if(activeDeck==='structures')u.searchParams.set('deck','structures');
+  if(activeDeck==='structures'||activeDeck==='final')u.searchParams.set('deck',activeDeck);
   else u.searchParams.delete('deck');
+  if(activeDeck==='final'&&Finals.focus!=='all')u.searchParams.set('focus',Finals.focus);
+  else u.searchParams.delete('focus');
   if(u.href!==location.href)history.replaceState(null,'',u.href)
  }catch{}
 }
@@ -136,8 +148,18 @@ function changeTab(t){
  else if(Markers.isRoute()) updateAddress();
  tab=t;review=null;listing='全部';render();window.scrollTo(0,0)
 }
+function selectFocus(k){
+ if(tab!=='final'||Finals.focus===k)return;
+ Finals.set(k);review=null;r=switchDeck('final',r.conf.exam);
+ updateAddress();render();
+ const bar=$('.fd-strip');if(bar&&bar.getBoundingClientRect().top<0)bar.scrollIntoView({block:'start'})
+}
 function start(next){
- activeUnit=next.conf.unit||'all';activeDeck=deckFor(next);r=next;db.inExam=r.conf.exam;db[slot(activeDeck,r.conf.exam)]=r;review=null;tab=activeDeck;updateAddress();save();render();window.scrollTo(0,0)
+ activeDeck=deckFor(next);
+ if(activeDeck==='final')Finals.set(next.conf.focus||Finals.scopeOf(next.ids));
+ else activeUnit=next.conf.unit||'all';
+ r=next;db.inExam=r.conf.exam;db[sessionKey(activeDeck,r.conf.exam)]=r;
+ review=null;tab=activeDeck;updateAddress();save();render();window.scrollTo(0,0)
 }
 function stats(s){
  let good=s.answers.filter(a=>a===0).length, answered=s.answers.filter(a=>a!=null).length;
@@ -145,6 +167,8 @@ function stats(s){
 }
 function label(s){
  const c=s.conf,title=s.label||[c.herb==='全部'?c.method:c.herb,c.topic].filter(t=>t&&t!=='全部').join('・');
+ if(s.ids.every(Finals.has))return ['期末刷題',title||Finals.short(c.focus||Finals.scopeOf(s.ids))].join('・');
+ if(s.ids.some(Finals.has))return ['跨題庫複習',title].filter(Boolean).join('・');
  let area=c.unit&&c.unit!=='all'?units[c.unit]:'';
  if(!c.unit&&s.ids.every(id=>id<previousSize))area=units.base;
  const kind=s.ids.every(isPlate)?'結構看圖':s.ids.some(isPlate)?'混合練習':'';
@@ -161,16 +185,26 @@ function theme(){
  $('.theme').setAttribute('aria-label',db.dark?'切換淺色模式':'切換深色模式')
 }
 function nav(){
- const bankRange=practiceTab(tab)?all.filter(i=>inUnit(i,activeUnit)):all;
+ const isFinal=tab==='final';
+ const bankRange=isFinal?Finals.ids:practiceTab(tab)&&activeUnit!=='all'?all.filter(i=>inUnit(i,activeUnit)):all.concat(Finals.ids);
+ $('.titlerow h1').textContent=isFinal?'期末刷題':'中藥炮製學';
+ $('.titlerow .seal').textContent=isFinal?'中炮':'期末';
+ document.title=isFinal?'期末刷題｜本草習題室':'本草習題室｜中藥炮製學';
  const herbs=new Set(bankRange.map(id=>bank[id][1])).size;
- $('.meta').innerHTML=icon('stack',18)+'5 大考點<i></i>'+icon('leaf',18)+herbs+' 味藥材<i></i>'+icon('paper',18)+'共 '+bankRange.length+' 題';
- $('nav').innerHTML=Object.entries(tabs).map(([k,v])=>btn('tab',icon(k,19)+'<span>'+v+'</span>'+(k==='wrong'&&db.wrong.length?'<sup>'+db.wrong.length+'</sup>':''),k===tab?'on':'',k,k===tab?'aria-current="page"':'')).join('');
+ const studied=isFinal?db.seen.filter(Finals.has).length:0;
+ const caption=studied?'已練 '+studied+' / ':bankRange.length===bank.length?'全站 ':'共 ';
+ $('.meta').innerHTML=icon('stack',18)+'5 大考點<i></i>'+icon('leaf',18)+herbs+' 味藥材<i></i>'+icon('paper',18)+caption+bankRange.length+' 題';
+ const small={wrong:'錯題<span class="fd-crop">本</span>',star:'<span class="fd-crop">我的</span>收藏',log:'<span class="fd-crop">練習</span>紀錄'};
+ $('nav').innerHTML=Object.entries(tabs).map(([k,v])=>btn('tab',icon(k,19)+'<span>'+(small[k]||v)+'</span>'+(k==='wrong'&&db.wrong.length?'<sup>'+db.wrong.length+'</sup>':''),k===tab?'on':'',k,'aria-label="'+v+'" '+(k===tab?'aria-current="page"':''))).join('');
 }
 function render(){
  theme();nav();
  main.classList.toggle('is-set',tab==='structures');
- main.innerHTML=tab==='markers'?Markers.view(!!lookupOrigin):review?result(review,true):practiceTab(tab)?scopeStrip()+modeBar()+(r.done?result(r):quiz()):tab==='log'?historyView():library();
- $('#foot').innerHTML=canSave?'<span>作答紀錄保存在這個瀏覽器</span>':'<span>瀏覽器未開放儲存，關閉後紀錄將消失。</span>';
+ main.classList.toggle('fd-deck',tab==='final');
+ main.classList.toggle('fd-inset',tab==='final'||!!review&&review.ids.every(Finals.has));
+ main.innerHTML=tab==='markers'?Markers.view(!!lookupOrigin):review?result(review,true):practiceTab(tab)?(tab==='final'?Finals.strip():scopeStrip())+modeBar()+(r.done?result(r):quiz()):tab==='log'?historyView():library();
+ $('#foot').innerHTML=(tab==='final'?'<span>依課堂資料出題，僅供複習，不作為自行炮製或用藥的依據。</span>':'')+
+  (canSave?'<span>作答紀錄保存在這個瀏覽器</span>':'<span>瀏覽器未開放儲存，關閉後紀錄將消失。</span>');
  const current=$('.numbers .here');
  if(current)current.parentElement.scrollTop=Math.max(0,current.offsetTop-103);
 }
@@ -185,14 +219,14 @@ function grid(){
 function board(){
  const {n,answered}=stats(r),c=r.conf;
  return '<aside><section class="box board"><div class="row"><h2>'+icon('grid',19)+'答題進度</h2><span class="frac"><strong>'+answered+'</strong> / '+n+'</span></div>'+grid()+'<div class="submitrow">'+btn('finish',icon('send',18)+(c.exam?'交卷看成績':'結束練習'),'btn outlined wide')+'</div></section>'+
- '<section class="box config"><div class="row"><h2>'+icon('stack',19)+'本回範圍</h2>'+btn('setup','調整','link')+'</div><div class="details">'+label(r)+'<b>·</b>'+n+' 題</div><p>不限時，兩種模式分開記錄進度。</p></section></aside>'
+ '<section class="box config"><div class="row"><h2>'+icon('stack',19)+'本回範圍</h2>'+btn('setup','調整','link')+'</div><div class="details">'+label(r)+'<b>·</b>'+n+' 題</div><p>'+(tab==='final'?Finals.barText(r):'不限時，兩種模式分開記錄進度。')+'</p></section></aside>'
 }
 function quiz(){
  const p=r.pos,id=r.ids[p],q=bank[id],a=r.answers[p],marked=a!==null,exam=r.conf.exam,locked=marked&&!exam,selected=marked?a:r.pick,last=p===r.ids.length-1,complete=stats(r).missing===0;
 
  let top='<div class="row qtop"><div class="flex"><strong>第 '+(p+1)+' 題</strong><div class="rule"></div>'+tag(q)+'</div>'+bookmark(id)+'</div>';
  const pic=q[9],four=pic?.style==='four',short=!!pic&&q.slice(4,8).every(t=>[...t].length<=24);
- let form='<h2 class="prompt" id="question">'+q[3]+'</h2>'+(!exam?Reader.entry(id,locked,r.orders[p]):'')+plate(id,locked,r.orders[p],true)+'<div class="choices'+(four?' choice-four':short?' choice-two':'')+'" role="group" aria-labelledby="question">'+r.orders[p].map((k,j)=>{
+ let form='<h2 class="prompt" id="question">'+q[3]+'</h2>'+(!exam?(Finals.has(id)&&!locked?Finals.hint(id):Reader.entry(id,locked,r.orders[p])):'')+plate(id,locked,r.orders[p],true)+'<div class="choices'+(four?' choice-four':short?' choice-two':'')+'" role="group" aria-labelledby="question">'+r.orders[p].map((k,j)=>{
  const state=locked?(k===0?'right':k===a?'err':''):k===selected?'selected':'';
  const sym=state==='right'?icon('good',22):state==='err'?icon('bad',22):state==='selected'?icon('radio',21):'';
  return btn('choose','<span class="alpha">'+'ABCD'[j]+'</span>'+(four?plateOption(pic,k,locked):'<span>'+q[4+k]+'</span>')+sym,'choice '+state,k,'aria-pressed="'+(k===selected)+'" '+(locked?'disabled':''))
@@ -254,7 +288,7 @@ function submit(){
  db.history.unshift(JSON.parse(JSON.stringify(r)));db.history=db.history.slice(0,80);
  save();render();window.scrollTo(0,0)
 }
-function deckPool(){return unitPool(activeDeck)}
+function deckPool(){return activeDeck==='final'?Finals.pool('all'):unitPool(activeDeck)}
 function filterPool(){
  return deckPool().filter(i=>inFilter(i,conf))
 }
@@ -264,26 +298,30 @@ function selections(name,items){
 function setup(){
  const base=deckPool(),methodSet=methods.filter(m=>base.some(id=>bank[id][0]===m));
  if(!methodSet.includes(conf.method))conf.method='全部';
- conf.unit=activeUnit;
+ const isFinal=activeDeck==='final';
+ conf.unit=isFinal?'all':activeUnit;
  const chosen=base.map(i=>bank[i]).filter(q=>conf.method==='全部'||q[0]===conf.method);
  const herbs=[...new Set(chosen.map(q=>q[1]))];
  if(!herbs.includes(conf.herb))conf.herb='全部';
- const topics=[...new Set(chosen.filter(q=>conf.herb==='全部'||q[1]===conf.herb).map(q=>q[2]))];
+ const available=[...new Set(chosen.filter(q=>conf.herb==='全部'||q[1]===conf.herb).map(q=>q[2]))];
+ const topics=isFinal?Finals.sortedTopics(available):available;
  if(!topics.includes(conf.topic))conf.topic='全部';
+ if(isFinal)conf.focus=Finals.focusFor(conf.topic);
  const pool=filterPool(),max=base.length;
  const sizes=[5,10,20,50].filter(n=>n<pool.length).concat(max);
  const size=sizes.includes(conf.n)?conf.n:max;
  const roundSize=Math.min(size,pool.length);conf.n=size;
- show(activeDeck==='structures'?'結構看圖設定':'練習設定','<section class="prefs"><h3>作答方式</h3><div class="modes">'+[false,true].map((test,i)=>btn('mode','<strong>'+(test?'模擬考試':'閃卡練習')+'</strong><small>'+(test?'交卷後公布答案':'點選後立即看解析')+'</small>',conf.exam===test?'active':'',i,'aria-pressed="'+(test===conf.exam)+'"')).join('')+'</div>'+
- '<h3>出題範圍 <small>'+units[activeUnit]+'</small></h3><div class="filter">'+selections('method',methodSet)+selections('herb',herbs)+selections('topic',topics)+'</div>'+
+ show(isFinal?'期末刷題設定':activeDeck==='structures'?'結構看圖設定':'練習設定','<section class="prefs"><h3>作答方式</h3><div class="modes">'+[false,true].map((test,i)=>btn('mode','<strong>'+(test?'模擬考試':'閃卡練習')+'</strong><small>'+(test?'交卷後公布答案':'點選後立即看解析')+'</small>',conf.exam===test?'active':'',i,'aria-pressed="'+(test===conf.exam)+'"')).join('')+'</div>'+
+ '<h3>出題範圍 <small>'+(isFinal?Finals.title(conf.focus):units[activeUnit])+'</small></h3><div class="filter">'+selections('method',methodSet)+selections('herb',herbs)+selections('topic',topics)+'</div>'+
  '<h3>每回題數 <small>範圍內共 '+pool.length+' 題</small></h3><div class="sizes">'+sizes.map(n=>btn('size',n===max?'全部':n+' 題',size===n?'active':'',n,'aria-pressed="'+(size===n)+'"')).join('')+'</div></section>'+
- '<p class="helper">不限時，每回隨機抽題並打亂選項。'+'各範圍與模式分開保存進度。'+'</p>'+btn('generate',(conf.exam?'開始考試':'開始練習')+'（'+roundSize+' 題）','btn primary wide'))
+ '<p class="helper">'+(isFinal?'不限時。五項混合時平均抽題，優先抽尚未作答的題目。各考點及模式分開保存進度。':'不限時，每回隨機抽題並打亂選項。各範圍與模式分開保存進度。')+'</p>'+btn('generate',(conf.exam?'開始考試':'開始練習')+'（'+roundSize+' 題）','btn primary wide'))
 }
 function repeat(ids,name,exam=false){
  if(!ids.length)return;
- const unit=ids.every(id=>inUnit(id,activeUnit))?activeUnit:'all';
- retry=newRound(shuffle(ids),{...defaults,unit,n:ids.length,exam},name);
- const dest=deckFor(retry),old=db[slot(dest,exam,unit)];
+ const unit=!ids.some(Finals.has)&&ids.every(id=>inUnit(id,activeUnit))?activeUnit:'all';
+ const focus=ids.every(Finals.has)?Finals.scopeOf(ids):undefined;
+ retry=newRound(shuffle(ids),{...defaults,unit,n:ids.length,exam,focus},name);
+ const dest=deckFor(retry),old=db[sessionKey(dest,exam,unit,focus)];
  if(old&&!old.done&&(stats(old).answered||old.pick!==null)){
  show('開始新練習？','<p>「'+tabs[dest]+'」這回已答 '+stats(old).answered+' 題。開始新練習會取代該回進度，已儲存的錯題與收藏會保留。</p><div class="dialogactions">'+btn('close','取消','btn light')+btn('replace','開始新練習','btn primary')+'</div>')
  }else start(retry)
@@ -295,19 +333,22 @@ function reviewItem(id,s=null,j=0){
 }
 function result(s,past){
  let {n,good,wrong,missing,pct}=stats(s),redo=s.ids.filter((id,j)=>s.answers[j]!==0);
- return '<div class="collection"><div class="box score"><div class="pct" style="--arc:'+pct+'%"><strong>'+pct+'%</strong></div><div><small>'+label(s)+' ・ '+(s.conf.exam?'模擬考試':'閃卡練習')+'</small><h2>共 '+n+' 題，答對 '+good+' 題</h2><p>答錯 '+wrong+' 題　未作答 '+missing+' 題</p></div><div class="scoreBtns">'+(past?btn('tab','返回紀錄','btn light','log'):btn('setup','新練習','btn light'))+(redo.length?btn('fix',missing?'重練錯題與未答題':'錯題重練','btn primary'):btn('again','再練一次','btn primary'))+'</div></div><div class="row listhead"><h2>答案與解析</h2><small>點選題目查看詳解</small></div>'+s.ids.map((id,i)=>reviewItem(id,s,i)).join('')+'</div>'
+ const more=!past&&s.ids.every(Finals.has)&&!s.label?btn('nextBatch','下一回','btn primary'):'';
+ return '<div class="collection"><div class="box score"><div class="pct" style="--arc:'+pct+'%"><strong>'+pct+'%</strong></div><div><small>'+label(s)+' ・ '+(s.conf.exam?'模擬考試':'閃卡練習')+'</small><h2>共 '+n+' 題，答對 '+good+' 題</h2><p>答錯 '+wrong+' 題　未作答 '+missing+' 題</p></div><div class="scoreBtns">'+(past?btn('tab','返回紀錄','btn light','log'):btn('setup','新練習','btn light'))+(redo.length?btn('fix',more?'重練 '+redo.length+' 題':missing?'重練錯題與未答題':'錯題重練',more?'btn outlined':'btn primary'):btn('again','再練一次',more?'btn outlined':'btn primary'))+more+'</div></div>'+Finals.summary(s)+'<div class="row listhead"><h2>答案與解析</h2><small>點選題目查看詳解</small></div>'+s.ids.map((id,i)=>reviewItem(id,s,i)).join('')+'</div>'
 }
 function empty(k){
  return '<div class="box empty">'+icon(k,42)+'<h2>'+({star:'還沒有收藏的題目',wrong:'目前沒有錯題',log:'還沒有練習紀錄'}[k])+'</h2><p>'+({star:'點選題目右上方的書籤，就能把題目留在這裡。',wrong:'答錯的題目會自動收進這裡，重練答對後就會移除。',log:'交卷後，你可以在這裡查看成績與每題解析。'}[k])+'</p>'+btn('tab','回到練習','btn primary',activeDeck)+'</div>'
 }
 function includeSaved(i){
+ if(listing==='期末刷題')return Finals.has(i);
+ if(Finals.has(i))return listing==='全部'||bank[i][0]===listing;
  if(listing===units.a||listing===units.b||listing===units.base)return groupId(i)===Object.keys(units).find(x=>units[x]===listing);
  return listing==='全部'||(listing==='結構看圖'?isPlate(i):listing==='一般題'?!isPlate(i):bank[i][0]===listing)
 }
 function library(){
- const saved=db[tab],ids=saved.filter(includeSaved);
+ const saved=db[tab],ids=saved.filter(includeSaved),legacy=saved.filter(i=>!Finals.has(i));
  if(!saved.length)return empty(tab);
- return '<div class="collection"><div class="row listhead"><h2>'+tabs[tab]+' <small>'+ids.length+' 題</small></h2>'+btn('replay',icon('redo',17)+(tab==='wrong'?'重練錯題':'練習收藏題'),'btn primary')+'</div><div class="chips">'+['全部',...['base','a','b'].filter(u=>saved.some(id=>inUnit(id,u))).map(u=>units[u]),...(saved.some(isPlate)?['結構看圖']:[]),...(saved.some(i=>!isPlate(i))?['一般題']:[]),...methods.filter(m=>saved.some(id=>bank[id][0]===m))].map(m=>btn('filter',m,listing===m?'active':'',m)).join('')+'</div><p class="helper">'+(tab==='wrong'?'重練答對後自動移出錯題本。':'點選題目查看答案與解析。')+'</p>'+ids.map(id=>reviewItem(id)).join('')+'</div>'
+ return '<div class="collection"><div class="row listhead"><h2>'+tabs[tab]+' <small>'+ids.length+' 題</small></h2>'+btn('replay',icon('redo',17)+(tab==='wrong'?'重練錯題':'練習收藏題'),'btn primary')+'</div><div class="chips">'+['全部',...(saved.some(Finals.has)?['期末刷題']:[]),...['base','a','b'].filter(u=>legacy.some(id=>inUnit(id,u))).map(u=>units[u]),...(legacy.some(isPlate)?['結構看圖']:[]),...(legacy.some(i=>!isPlate(i))?['一般題']:[]),...methods.filter(m=>saved.some(id=>bank[id][0]===m))].map(m=>btn('filter',m,listing===m?'active':'',m)).join('')+'</div><p class="helper">'+(tab==='wrong'?'重練答對後自動移出錯題本。':'點選題目查看答案與解析。')+'</p>'+ids.map(id=>reviewItem(id)).join('')+'</div>'
 }
 function historyView(){
  if(!db.history.length)return empty('log');
@@ -318,8 +359,12 @@ function historyView(){
 }
 function toggleList(k,id){let a=db[k],has=a.includes(id);if(has)db[k]=a.filter(i=>i!==id);else a.unshift(id);
  if(tab===k&&!db[k].some(includeSaved))listing='全部';
- save();const open=[...document.querySelectorAll('details[open]')].map(e=>e.querySelector('h3').textContent);
- render();document.querySelectorAll('details').forEach(e=>{if(open.includes(e.querySelector('h3').textContent))e.open=true});
+ save();
+ const tipOpen=!!main.querySelector('.fd-hint[open]');
+ const open=new Set([...main.querySelectorAll('.entry[open] h3')].map(e=>e.textContent));
+ render();
+ main.querySelectorAll('.entry').forEach(e=>{if(open.has(e.querySelector('h3').textContent))e.open=true});
+ if(tipOpen&&main.querySelector('.fd-hint'))main.querySelector('.fd-hint').open=true;
  toast(k==='wrong'?'已移出錯題本':has?'已取消收藏':'已加入我的收藏')
 }
 document.addEventListener('change',ev=>{const name=ev.target.dataset.name;if(!name)return;conf[name]=ev.target.value;if(name==='method')conf.herb='全部';setup()});
@@ -341,6 +386,9 @@ document.addEventListener('click',e=>{
  switch(act){
  case 'lookupBack':if(lookupOrigin)history.back();break;
  case 'tab':changeTab(id);break;
+ case 'focus':selectFocus(id);break;
+ case 'finalRetry':Finals.retry(s,id);break;
+ case 'nextBatch':if(r.done&&activeDeck==='final')Finals.next(r);break;
  case 'unit':useUnit(id);break;
  case 'theme':db.dark=!db.dark;theme();save();break;
  case 'choose':choose(idx);break;
@@ -355,14 +403,14 @@ document.addEventListener('click',e=>{
  case 'finish':finish();break;
  case 'submit':submit();break;
  case 'backToPending':if(r.answers[r.pos]!==null&&stats(r).missing)nextUnanswered();break;
- case 'setup':conf=r.label?{...defaults,n:activeDeck==='structures'?deckPool().length:20,exam:r.conf.exam}:{...r.conf}; setup();break;
+ case 'setup':conf=r.label?(activeDeck==='final'?{...defaults,...Finals.defaultsFor(r.conf.exam)}:{...defaults,n:activeDeck==='structures'?deckPool().length:20,exam:r.conf.exam}):{...r.conf}; setup();break;
  case 'sheet':show('答題進度',grid()+btn('finish',r.conf.exam?'交卷看成績':'結束練習','btn primary wide'));let curr=popup.querySelector('.here');if(curr)curr.parentNode.scrollTop=Math.max(curr.offsetTop-115,0);break;
  case 'mode':conf.exam=idx===1;setup();break;
  case 'size':conf.n=idx;setup();break;
  case 'generate':{
   const pool=filterPool(),size=Math.min(pool.length,conf.n);
   if(!size){toast('請重新選擇出題範圍');break}
-  const fresh=newRound(sample(pool,size),conf),old=db[slot(activeDeck,conf.exam,conf.unit)];
+  const fresh=newRound(activeDeck==='final'?Finals.draw(pool,size):sample(pool,size),conf),old=db[sessionKey(activeDeck,conf.exam,conf.unit,conf.focus)];
   if(old&&!old.done&&stats(old).answered){
    retry=fresh;
    show('重新出題？','<p>這個模式已答 '+stats(old).answered+' 題。開始後會替換這回進度，另一個模式、收藏和錯題都會保留。</p><div class="dialogactions">'+btn('close','取消','btn light')+btn('replace','重新出題','btn primary')+'</div>')
